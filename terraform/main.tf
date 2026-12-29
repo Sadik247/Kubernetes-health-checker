@@ -85,7 +85,7 @@ resource "local_sensitive_file" "private_key" {
 
 resource "aws_security_group" "vm" {
   name        = "${local.name}-sg"
-  description = "Lab VM: access only from the owner's IP"
+  description = "Lab VM - access only from the owner IP"
   vpc_id      = aws_vpc.lab.id
 
   dynamic "ingress" {
