@@ -39,3 +39,9 @@ variable "budget_limit_usd" {
   type        = number
   default     = 10
 }
+
+variable "vpc_cidr" {
+  description = "CIDR for the lab VPC (one public subnet is carved from it)"
+  type        = string
+  default     = "10.50.0.0/16"
+}

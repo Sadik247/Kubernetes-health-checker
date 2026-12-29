@@ -20,20 +20,46 @@ locals {
   open_ports = [22, 80, 30300, 30090, 30093, 30800]
 }
 
-# Default VPC + subnets keep the network simple and free
-data "aws_vpc" "default" {
-  default = true
+# Dedicated small VPC with one public subnet (no NAT gateway -> no extra cost).
+# Created here because the account has no default VPC in this region.
+data "aws_availability_zones" "available" {
+  state = "available"
 }
 
-data "aws_subnets" "default" {
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.default.id]
+resource "aws_vpc" "lab" {
+  cidr_block           = var.vpc_cidr
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+  tags                 = { Name = "${local.name}-vpc" }
+}
+
+resource "aws_internet_gateway" "lab" {
+  vpc_id = aws_vpc.lab.id
+  tags   = { Name = "${local.name}-igw" }
+}
+
+resource "aws_subnet" "public" {
+  vpc_id                  = aws_vpc.lab.id
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, 1)
+  availability_zone       = data.aws_availability_zones.available.names[0]
+  map_public_ip_on_launch = true
+  tags                    = { Name = "${local.name}-public" }
+}
+
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.lab.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.lab.id
   }
-  filter {
-    name   = "default-for-az"
-    values = ["true"]
-  }
+
+  tags = { Name = "${local.name}-public-rt" }
+}
+
+resource "aws_route_table_association" "public" {
+  subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
 }
 
 # Latest Ubuntu 24.04 LTS AMI published by Canonical
@@ -60,7 +86,7 @@ resource "local_sensitive_file" "private_key" {
 resource "aws_security_group" "vm" {
   name        = "${local.name}-sg"
   description = "Lab VM: access only from the owner's IP"
-  vpc_id      = data.aws_vpc.default.id
+  vpc_id      = aws_vpc.lab.id
 
   dynamic "ingress" {
     for_each = local.open_ports
@@ -87,7 +113,7 @@ resource "aws_security_group" "vm" {
 resource "aws_instance" "vm" {
   ami                    = data.aws_ssm_parameter.ubuntu.value
   instance_type          = var.instance_type
-  subnet_id              = data.aws_subnets.default.ids[0]
+  subnet_id              = aws_subnet.public.id
   vpc_security_group_ids = [aws_security_group.vm.id]
   key_name               = aws_key_pair.this.key_name
 
@@ -112,6 +138,8 @@ resource "aws_instance" "vm" {
 
   tags = { Name = "${local.name}-vm" }
 
+  depends_on = [aws_route_table_association.public]
+
   lifecycle {
     ignore_changes = [ami] # a newer Ubuntu AMI must not recreate the VM
   }
@@ -119,9 +147,10 @@ resource "aws_instance" "vm" {
 
 # Elastic IP so the address stays the same across stop/start
 resource "aws_eip" "vm" {
-  instance = aws_instance.vm.id
-  domain   = "vpc"
-  tags     = { Name = "${local.name}-eip" }
+  instance   = aws_instance.vm.id
+  domain     = "vpc"
+  tags       = { Name = "${local.name}-eip" }
+  depends_on = [aws_internet_gateway.lab]
 }
 
 # Optional cost guard-rail

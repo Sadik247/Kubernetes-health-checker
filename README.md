@@ -37,7 +37,7 @@ Course final project. An automated health checker and auto-healer for Kubernetes
 ## Repository layout
 
 ```
-terraform/            EC2 VM, security group (your IP only), Elastic IP, key pair, optional AWS Budget
+terraform/            VPC + public subnet, EC2 VM, security group (your IP only), Elastic IP, key pair, optional AWS Budget
 bootstrap/            user_data: installs Docker, kind, kubectl, Helm on first boot
 cluster/              kind cluster config (1 control plane + 2 workers, host port mappings)
 monitoring/           kube-prometheus-stack Helm values
@@ -124,6 +124,7 @@ Next day: run `scripts/vm.sh start`, then `scripts/vm.sh ssh`, then `cd Kubernet
 | Decision | Effect |
 |---|---|
 | One VM running a 3-node **kind** cluster instead of EKS for development | No EKS control-plane fee (about $0.10/h) and no separate worker VMs |
+| Own VPC with one public subnet, **no NAT gateway** | Avoids about $0.056/h NAT charge. The VM reaches the internet through the free internet gateway |
 | `t3a.xlarge` (AMD) instead of `t3.xlarge` | Roughly half the on-demand price for the same 4 vCPU / 16 GiB |
 | Stop the VM when not working (`scripts/vm.sh stop`) | Compute billing stops. Only the 40 GB gp3 disk and the Elastic IP are billed |
 | `cpu_credits = standard` | Avoids "unlimited" burst charges |
