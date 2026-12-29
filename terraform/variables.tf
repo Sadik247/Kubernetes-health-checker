@@ -11,9 +11,9 @@ variable "owner" {
 }
 
 variable "instance_type" {
-  description = "EC2 size. t3a.xlarge = 4 vCPU / 16 GiB, enough for a 3-node kind cluster + Prometheus stack + GratitudeApp"
+  description = "EC2 size. r6a.large = 2 vCPU / 16 GiB: enough memory for a 3-node kind cluster + Prometheus stack + GratitudeApp. The lab account's SCP blocks *.xlarge and above."
   type        = string
-  default     = "t3a.xlarge"
+  default     = "r6a.large"
 }
 
 variable "root_volume_gb" {

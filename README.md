@@ -24,7 +24,7 @@ Course final project. An automated health checker and auto-healer for Kubernetes
  Laptop (Terraform, AWS CLI, browser)
       │ SSH / HTTP from your IP only
       ▼
- ┌───────────────────── EC2 t3a.xlarge (Ubuntu 24.04) ─────────────────────┐
+ ┌───────────────────── EC2 r6a.large (Ubuntu 24.04)   ─────────────────────┐
  │  Docker ─ kind cluster "hc"                                             │
  │   ┌ control-plane ┐  ┌ worker ┐  ┌ worker2 ┐                             │
  │   ns gratitude   : GratitudeApp (client, api-gateway, gRPC services, PG)│
@@ -125,9 +125,10 @@ Next day: run `scripts/vm.sh start`, then `scripts/vm.sh ssh`, then `cd Kubernet
 |---|---|
 | One VM running a 3-node **kind** cluster instead of EKS for development | No EKS control-plane fee (about $0.10/h) and no separate worker VMs |
 | Own VPC with one public subnet, **no NAT gateway** | Avoids about $0.056/h NAT charge. The VM reaches the internet through the free internet gateway |
-| `t3a.xlarge` (AMD) instead of `t3.xlarge` | Roughly half the on-demand price for the same 4 vCPU / 16 GiB |
+| `r6a.large` (2 vCPU / 16 GiB, about $0.07/h in Mumbai) | The workload is memory-bound, so a memory-optimised `.large` gives the 16 GiB needed at a lower price than a 4-vCPU general-purpose instance. It also fits the lab account policy, which blocks `*.xlarge` and larger |
+| Regular Availability Zone only (Local Zones excluded) | Local Zones cost more and offer fewer instance types |
 | Stop the VM when not working (`scripts/vm.sh stop`) | Compute billing stops. Only the 40 GB gp3 disk and the Elastic IP are billed |
-| `cpu_credits = standard` | Avoids "unlimited" burst charges |
+| `cpu_credits = standard` (only if a `t*` type is chosen) | Avoids "unlimited" burst charges |
 | gp3 root volume, 40 GB | Cheapest general-purpose EBS |
 | Prometheus retention 3 days / 4 GB, resource limits on every pod | Keeps the cluster within one VM |
 | Optional AWS Budget alert (`budget_email`) | Email at 80% and 100% of a $10 monthly budget |
@@ -140,7 +141,7 @@ Next day: run `scripts/vm.sh start`, then `scripts/vm.sh ssh`, then `cd Kubernet
 
 | Symptom | Fix |
 |---|---|
-| `terraform apply`: `UnauthorizedOperation` | The IAM user lacks EC2 permissions. See step 0. |
+| `terraform apply`: `UnauthorizedOperation` | The IAM user lacks EC2 permissions. See step 0. If the message says *explicit deny in a service control policy*, decode it with `aws sts decode-authorization-message --encoded-message <msg>`. The lab account blocks `*.xlarge` and larger, hence `r6a.large`. |
 | SSH times out | Your public IP changed. Re-run `terraform apply`. Also check `scripts/vm.sh status` shows `running`. |
 | `docker: permission denied` on the VM | Log out and back in after the bootstrap, so the `docker` group applies. |
 | `kind`/`helm` not found | The bootstrap is still running: `sudo tail -f /var/log/k8s-hc-bootstrap.log` |

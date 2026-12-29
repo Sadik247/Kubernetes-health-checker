@@ -1,6 +1,6 @@
 # Copy to terraform.tfvars (git-ignored) and adjust.
 region        = "ap-south-1"
-instance_type = "t3a.xlarge"
+instance_type = "r6a.large"   # *.xlarge and larger are blocked by the lab account policy
 
 # Leave empty to auto-detect your public IP
 allowed_cidr = ""

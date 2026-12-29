@@ -22,8 +22,13 @@ locals {
 
 # Dedicated small VPC with one public subnet (no NAT gateway -> no extra cost).
 # Created here because the account has no default VPC in this region.
+# Regular AZs only: skip Local Zones such as ap-south-1-ccu-1a (fewer instance types, higher prices)
 data "aws_availability_zones" "available" {
   state = "available"
+  filter {
+    name   = "opt-in-status"
+    values = ["opt-in-not-required"]
+  }
 }
 
 resource "aws_vpc" "lab" {
@@ -132,8 +137,12 @@ resource "aws_instance" "vm" {
     http_endpoint = "enabled"
   }
 
-  credit_specification {
-    cpu_credits = "standard" # avoid unlimited-mode surprise charges
+  # Only burstable (t*) instances have CPU credits; keep them in "standard" mode
+  dynamic "credit_specification" {
+    for_each = startswith(var.instance_type, "t") ? [1] : []
+    content {
+      cpu_credits = "standard"
+    }
   }
 
   tags = { Name = "${local.name}-vm" }
